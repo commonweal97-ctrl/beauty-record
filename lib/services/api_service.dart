@@ -130,7 +130,7 @@ class ApiService {
     }
   }
 
-  static void _saveCookies(http.Response response) {
+  static Future<void> _saveCookies(http.Response response) async {
     final setCookie = response.headers['set-cookie'];
     if (setCookie != null) {
       final newCookies = setCookie
@@ -160,7 +160,7 @@ class ApiService {
         } else {
           _cookies = newCookies;
         }
-        _persistCookies();
+        await _persistCookies();
       }
     }
   }
@@ -206,7 +206,7 @@ class ApiService {
     
     final uri = Uri.parse('$baseUrl$path');
     final response = await http.post(uri, headers: _headers, body: jsonEncode(body));
-    _saveCookies(response);
+    await _saveCookies(response);
     _ensureOk(response, path);
 
     if (response.body.isEmpty) {
@@ -240,7 +240,7 @@ class ApiService {
         body: '',
       );
     }
-    _saveCookies(response);
+    await _saveCookies(response);
     _ensureOk(response, path);
 
     if (response.body.isEmpty) {
@@ -295,7 +295,7 @@ class ApiService {
     
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
-    _saveCookies(response);
+    await _saveCookies(response);
     
     if (response.body.isEmpty) {
       return {'success': false};
@@ -399,7 +399,7 @@ class ApiService {
     };
     final uri = Uri.parse('$baseUrl/api/booking/availability-summary').replace(queryParameters: params);
     final response = await http.get(uri, headers: _headers);
-    _saveCookies(response);
+    await _saveCookies(response);
     final data = jsonDecode(response.body);
     if (data['success'] == true) {
       final dates = (data['data']['available_dates'] as List?) ?? [];

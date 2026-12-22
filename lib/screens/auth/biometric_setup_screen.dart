@@ -1,6 +1,7 @@
 // lib/screens/auth/biometric_setup_screen.dart
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../services/webauthn_service.dart';
 import 'package:provider/provider.dart';
 import '../../providers/user_provider.dart';
 import 'package:local_auth/local_auth.dart';
@@ -20,11 +21,14 @@ class _BiometricSetupScreenState extends State<BiometricSetupScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   List<BiometricType> _availableBiometrics = [];
+  bool _hasBiometric = false;
+  bool _isPasskeyLoading = false;
 
   @override
   void initState() {
     super.initState();
     _checkBiometrics();
+    _checkWebAuthn();
   }
 
   Future<void> _checkBiometrics() async {
@@ -83,6 +87,62 @@ class _BiometricSetupScreenState extends State<BiometricSetupScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _checkWebAuthn() async {
+    try {
+      final res = await WebAuthnService.status();
+      if (mounted) {
+        setState(() {
+          _hasBiometric = res['has_biometric'] == true;
+        });
+      }
+    } catch (_) {
+      // Не критично — кнопка passkey просто не появится.
+    }
+  }
+
+  Future<void> _setupPasskey() async {
+    setState(() {
+      _isPasskeyLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = await WebAuthnService.register(userId: widget.userId);
+      if (!mounted) return;
+
+      if (res['success'] == true) {
+        await context.read<UserProvider>().setUser(
+          id: widget.userId,
+          hasPin: true,
+        );
+        if (!mounted) return;
+        setState(() => _hasBiometric = true);
+        showToast(context, 'Passkey настроен!');
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => SelectRoleScreen()),
+          (route) => false,
+        );
+      } else {
+        setState(() {
+          _errorMessage = (res['message'] ?? 'Не удалось настроить passkey').toString();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Passkey: $e';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPasskeyLoading = false;
         });
       }
     }
@@ -208,6 +268,53 @@ class _BiometricSetupScreenState extends State<BiometricSetupScreen> {
                         ),
                 ),
               ),
+              if (!_hasBiometric) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton(
+                    onPressed: (!_isPasskeyLoading && !_isLoading) ? _setupPasskey : null,
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFDD1847)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: _isPasskeyLoading
+                        ? const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Color(0xFFDD1847),
+                                ),
+                              ),
+                              SizedBox(width: 12),
+                              Text(
+                                'Настройка passkey...',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFFDD1847),
+                                ),
+                              ),
+                            ],
+                          )
+                        : const Text(
+                            'Настроить passkey',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFDD1847),
+                            ),
+                          ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () {

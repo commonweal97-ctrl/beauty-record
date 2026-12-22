@@ -51,3 +51,6 @@ app.*.map.json
 
 # SwiftPM артефакты Xcode
 ios/**/xcshareddata/swiftpm/
+
+# Firebase (ключи — только локально)
+android/app/google-services.json

@@ -1674,8 +1674,6 @@ class _ChannelsTab extends StatefulWidget {
 }
 
 class _ChannelsTabState extends State<_ChannelsTab> {
-  bool _telegramEnabled = false;
-  Map<String, bool> _telegramTypes = {};
   bool _manualEnabled = true;
   bool _internalEnabled = false;
   Map<String, bool> _internalTypes = {};
@@ -1705,15 +1703,6 @@ class _ChannelsTabState extends State<_ChannelsTab> {
 
   Future<void> _load() async {
     try {
-      final r = await ApiService.get(
-          '/api/notification/get-telegram-settings?project_id=${widget.projectId}');
-      if (r['success'] == true && mounted) {
-        setState(() {
-          _telegramEnabled = r['data']['enabled'] == true;
-          _telegramTypes =
-              Map<String, bool>.from(r['data']['types'] ?? {});
-        });
-      }
       final ir = await ApiService.get(
           '/api/notification/get-internal-settings?project_id=${widget.projectId}');
       if (ir['success'] == true && mounted) {
@@ -1734,14 +1723,6 @@ class _ChannelsTabState extends State<_ChannelsTab> {
         _manualEnabled = _channels.values.any((v) => v);
       }
     } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
-  }
-
-  Future<void> _saveTelegram({bool? enabled, Map<String, bool>? types}) async {
-    await ApiService.post('/api/notification/save-telegram-settings', {
-      'project_id': widget.projectId,
-      'enabled': enabled ?? _telegramEnabled,
-      'types': types ?? _telegramTypes,
-    });
   }
 
   Future<void> _saveInternal({bool? enabled, Map<String, bool>? types}) async {
@@ -1794,16 +1775,6 @@ class _ChannelsTabState extends State<_ChannelsTab> {
           statusText: _manualEnabled ? 'Подключено' : 'Подключить',
           statusOn: _manualEnabled,
           onTap: () => _showManualSettings(),
-        ),
-        const SizedBox(height: 8),
-        _buildChannelCard(
-          iconPath: 'assets/telegram-nf.svg',
-          title: 'Telegram',
-          subtitle:
-              'Автоматическая отправка уведомлений клиентам в Telegram',
-          statusText: _telegramEnabled ? 'Подключено' : 'Подключить',
-          statusOn: _telegramEnabled,
-          onTap: () => _showTelegramSettingsModal(),
         ),
         const SizedBox(height: 8),
         _buildChannelCard(
@@ -1925,28 +1896,6 @@ class _ChannelsTabState extends State<_ChannelsTab> {
 
 
   
-
-  void _showTelegramSettingsModal() {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => _TelegramSettingsScreen(
-        projectId: widget.projectId,
-        telegramEnabled: _telegramEnabled,
-        telegramTypes: _telegramTypes,
-        onTelegramToggle: (enabled) {
-          setState(() => _telegramEnabled = enabled);
-          _saveTelegram(enabled: enabled);
-        },
-        onTypeChanged: (types) {
-          setState(() => _telegramTypes = types);
-          _saveTelegram(types: types);
-        },
-      ),
-    ),
-  );
-}
-
 
   void _showManualSettings() {
     Navigator.push(
@@ -2126,167 +2075,6 @@ class _ManualSettingsScreenState extends State<_ManualSettingsScreen> {
                     onChanged: (v) {
                       setState(() => _channels[channel] = v);
                       widget.onChannelChanged(channel, v);
-                    },
-                    activeThumbColor: const Color(0xFFDD1847),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-// ==================== ЭКРАН НАСТРОЕК TELEGRAM ====================
-class _TelegramSettingsScreen extends StatefulWidget {
-  final int projectId;
-  final bool telegramEnabled;
-  final Map<String, bool> telegramTypes;
-  final Function(bool enabled) onTelegramToggle;
-  final Function(Map<String, bool> types) onTypeChanged;
-
-  const _TelegramSettingsScreen({
-    required this.projectId,
-    required this.telegramEnabled,
-    required this.telegramTypes,
-    required this.onTelegramToggle,
-    required this.onTypeChanged,
-  });
-
-  @override
-  State<_TelegramSettingsScreen> createState() => _TelegramSettingsScreenState();
-}
-
-class _TelegramSettingsScreenState extends State<_TelegramSettingsScreen> {
-  late bool _telegramEnabled;
-  late Map<String, bool> _telegramTypes;
-
-  @override
-  void initState() {
-    super.initState();
-    _telegramEnabled = widget.telegramEnabled;
-    _telegramTypes = Map<String, bool>.from(widget.telegramTypes);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const types = [
-      {'key': 'new_booking', 'label': 'Создание записи'},
-      {'key': 'transfer', 'label': 'Перенос записи'},
-      {'key': 'cancel', 'label': 'Отмена записи'},
-      {'key': 'reminder', 'label': 'Напоминание'},
-      {'key': 'return_visit', 'label': 'Повторный визит'},
-      {'key': 'after_cancel', 'label': 'После отмены'},
-      {'key': 'birthday', 'label': 'День рождения'},
-      {'key': 'review_request', 'label': 'Запрос отзыва'},
-    ];
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      appBar: AppBar(
-        title: const Text('Настройка Telegram'),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1A1A1A),
-        elevation: 0,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFF0F0F0)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8F8F8),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: SvgPicture.asset(
-                    'assets/telegram-nf.svg',
-                    width: 20,
-                    height: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Telegram',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      const Text(
-                          'Автоматическая отправка уведомлений клиентам в Telegram',
-                          style: TextStyle(fontSize: 13, color: Color(0xFF888888))),
-                    ],
-                  ),
-                ),
-                Switch(
-                  value: _telegramEnabled,
-                  onChanged: (v) {
-                    setState(() => _telegramEnabled = v);
-                    widget.onTelegramToggle(v);
-                  },
-                  activeThumbColor: const Color(0xFFDD1847),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE3F2FD),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, size: 16, color: Color(0xFF1565C0)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Клиент должен активировать бота @bzapis_bot и иметь Telegram в карточке.',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF1565C0), height: 1.4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          const Text('ТИПЫ УВЕДОМЛЕНИЙ',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF888888), letterSpacing: 0.5)),
-          const SizedBox(height: 10),
-          ...types.map((t) {
-            final key = t['key']!;
-            final enabled = _telegramTypes[key] != false;
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFF0F0F0)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(t['label']!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  ),
-                  Switch(
-                    value: enabled,
-                    onChanged: (v) {
-                      setState(() => _telegramTypes[key] = v);
-                      widget.onTypeChanged(_telegramTypes);
                     },
                     activeThumbColor: const Color(0xFFDD1847),
                   ),

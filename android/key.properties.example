@@ -1,0 +1,6 @@
+# Скопируй в android/key.properties и заполни (НЕ коммитить!).
+# Файл в .gitignore.
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=upload
+storeFile=upload-keystore.jks

@@ -54,3 +54,8 @@ ios/**/xcshareddata/swiftpm/
 
 # Firebase (ключи — только локально)
 android/app/google-services.json
+
+# Android signing
+android/key.properties
+*.jks
+*.keystore

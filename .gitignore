@@ -48,3 +48,6 @@ app.*.map.json
 *.bak
 *.bak_*
 *.bak.*
+
+# SwiftPM артефакты Xcode
+ios/**/xcshareddata/swiftpm/

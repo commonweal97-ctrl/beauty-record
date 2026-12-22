@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.example.beautyRecord</string>
+	<string>com.beautyrosha.beautyRecord</string>
 	<key>PROJECT_ID</key>
 	<string>beauty-rosha</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,7 +25,7 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:105056061241:ios:765803191900f34b790ae8</string>
+	<string>1:105056061241:ios:f54e8badc8944c8b790ae8</string>
 	<key>DATABASE_URL</key>
 	<string>https://beauty-rosha-default-rtdb.firebaseio.com</string>
 </dict>

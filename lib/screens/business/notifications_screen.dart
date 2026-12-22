@@ -889,7 +889,6 @@ class _HistoryTabState extends State<_HistoryTab> {
   };
   static const _channelLabels = {
     'manual': 'Ручная',
-    'telegram': 'Telegram',
     'internal': 'Внутренние',
     'whatsapp': 'WhatsApp',
     'whatsapp_business': 'WhatsApp Business',
@@ -1248,7 +1247,6 @@ Widget build(BuildContext context) {
               _filterChip('КАНАЛ', _channelFilter, {
                 '': 'Все',
                 'manual': 'Ручная',
-                'telegram': 'Telegram',
                 'internal': 'Внутренние',
                 'whatsapp': 'WhatsApp',
                 'whatsapp_business': 'WhatsApp Business',
@@ -1529,7 +1527,6 @@ class _NotificationDetailPopup extends StatelessWidget {
 
   static const _channelLabels = {
     'manual': 'Ручная отправка',
-    'telegram': 'Telegram',
     'internal': 'Внутренние',
     'whatsapp': 'WhatsApp',
     'whatsapp_business': 'WhatsApp Business',
@@ -1679,7 +1676,6 @@ class _ChannelsTabState extends State<_ChannelsTab> {
   Map<String, bool> _internalTypes = {};
   final Map<String, bool> _channels = {
     'sms': true,
-    'telegram': true,
     'whatsapp': true,
     'whatsapp_business': true
   };
@@ -1965,7 +1961,6 @@ class _ManualSettingsScreenState extends State<_ManualSettingsScreen> {
   Widget build(BuildContext context) {
     const channelLabels = {
       'sms': 'SMS',
-      'telegram': 'Telegram',
       'whatsapp': 'WhatsApp',
       'whatsapp_business': 'WhatsApp Business',
     };
@@ -2735,12 +2730,10 @@ class _NotificationTypeSettingsScreenState
   bool _confirmEnabled = true;
   final Map<String, String> _templates = {
     'manual': '',
-    'telegram': '',
     'internal': '',
   };
   final Map<String, String> _confirmTemplates = {
     'manual': '',
-    'telegram': '',
     'internal': '',
   };
   String _activeChannel = 'manual';
@@ -2791,53 +2784,43 @@ class _NotificationTypeSettingsScreenState
       final t = _settings['templates'];
       if (t is Map) {
         _templates['manual'] = t['manual'] ?? '';
-        _templates['telegram'] = t['telegram'] ?? '';
         _templates['internal'] = t['internal'] ?? '';
       }
     }
     if (_templates['manual']!.isEmpty && widget.type == 'after_cancel') {
       _templates['manual'] = ':CLIENT_FIRSTNAME, заметили, что вы отменили запись!\nМы будем рады видеть вас в подходящее вам время.\nЗаписаться на визит можно по ссылке: :COMPANY_LINK';
-      _templates['telegram'] = ':CLIENT_FIRSTNAME, заметили что вы отменили запись. Будем рады видеть вас снова! :COMPANY_LINK';
       _templates['internal'] = 'Заметили, что вы отменили запись. Будем рады видеть вас снова!';
     }
     if (_templates['manual']!.isEmpty && widget.type == 'birthday') {
       _templates['manual'] = ':CLIENT_FIRSTNAME, поздравляем вас С Днём рождения!\n\nБудем рады видеть вас снова – загляните к нам, чтобы порадовать себя в этот особенный день \n\n👉 Запишитесь онлайн: :COMPANY_LINK';
-      _templates['telegram'] = ':CLIENT_FIRSTNAME, с днём рождения! 🎉 Примите наши поздравления! :COMPANY_LINK';
       _templates['internal'] = 'С днём рождения! 🎉 Примите наши поздравления!';
     }
     if (_templates['manual']!.isEmpty && widget.type == 'cancel') {
       _templates['manual'] = 'Здравствуйте, :CLIENT_NAME! Запись :RECORD_DATE в :RECORD_TIME отменена. С уважением, :COMPANY_NAME.';
-      _templates['telegram'] = ':CLIENT_FIRSTNAME, запись :RECORD_DATE в :RECORD_TIME отменена. :COMPANY_NAME';
       _templates['internal'] = 'Запись :RECORD_DATE в :RECORD_TIME отменена.';
     }
     if (_templates['manual']!.isEmpty && widget.type == 'new_booking') {
       _templates['manual'] = 'Здравствуйте, :CLIENT_NAME! Вы записаны на :RECORD_DATE в :RECORD_TIME. :COMPANY_NAME';
-      _templates['telegram'] = ':CLIENT_FIRSTNAME, вы записаны на :RECORD_DATE в :RECORD_TIME. :COMPANY_NAME';
       _templates['internal'] = 'Вы записаны на :RECORD_DATE в :RECORD_TIME.';
     }
     if (_templates['manual']!.isEmpty && widget.type == 'transfer') {
       _templates['manual'] = 'Здравствуйте, :CLIENT_NAME! Ваша запись перенесена на :RECORD_DATE в :RECORD_TIME. :COMPANY_NAME';
-      _templates['telegram'] = ':CLIENT_FIRSTNAME, запись перенесена на :RECORD_DATE в :RECORD_TIME. :COMPANY_NAME';
       _templates['internal'] = 'Запись перенесена на :RECORD_DATE в :RECORD_TIME.';
     }
     if (_templates['manual']!.isEmpty && widget.type == 'reminder') {
       _templates['manual'] = 'Здравствуйте! Напоминаем о записи на :SERVICES_NAME :RECORD_DATE в :RECORD_TIME. Ваш мастер: :MASTER_NAME.';
-      _templates['telegram'] = 'Напоминаем о записи на :SERVICES_NAME :RECORD_DATE в :RECORD_TIME. :MASTER_NAME';
       _templates['internal'] = 'Напоминаем о записи на :SERVICES_NAME :RECORD_DATE в :RECORD_TIME.';
     }
     if (_confirmTemplates['manual']!.isEmpty && widget.type == 'reminder') {
       _confirmTemplates['manual'] = ':CLIENT_FIRSTNAME, здравствуйте!\n❗️Требуется подтверждение визита. Подтвердите запись по ссылке, перенесите или отмените ее 👉🏻 :REMIND_CONFIRM_LINK\n\nЗапись на :SERVICES_NAME :RECORD_DATE в :RECORD_TIME. Ваш мастер: :MASTER_NAME.';
-      _confirmTemplates['telegram'] = ':CLIENT_FIRSTNAME, требуется подтверждение визита. Подтвердите: :REMIND_CONFIRM_LINK';
       _confirmTemplates['internal'] = 'Требуется подтверждение визита. Подтвердите запись.';
     }
     if (_templates['manual']!.isEmpty && widget.type == 'return_visit') {
       _templates['manual'] = 'Здравствуйте!\nБудем рады видеть вас в нашей студии повторно на услугу - :SERVICES_NAME.\nУдобное время для записи доступно по ссылке: :LINK';
-      _templates['telegram'] = 'Будем рады видеть вас снова! Запишитесь на :SERVICES_NAME по ссылке: :LINK';
       _templates['internal'] = 'Будем рады видеть вас снова! Запишитесь на :SERVICES_NAME.';
     }
     if (_templates['manual']!.isEmpty && widget.type == 'review_request') {
       _templates['manual'] = ':CLIENT_FIRSTNAME, Вам понравилась процедура? Будем рады вашему отзыву :REVIEW_LINK\n\nС уважением, :COMPANY_NAME.';
-      _templates['telegram'] = ':CLIENT_FIRSTNAME, как прошла процедура? Оставьте отзыв: :REVIEW_LINK';
       _templates['internal'] = 'Как прошла процедура? Оставьте отзыв.';
     }
   }
@@ -3079,7 +3062,7 @@ class _NotificationTypeSettingsScreenState
               ),
             ),
             Text(
-              _activeChannel == 'telegram' ? 'Telegram' : (_activeChannel == 'internal' ? 'Внутренние' : 'Ручная'),
+              _activeChannel == 'internal' ? 'Внутренние' : 'Ручная',
               style: const TextStyle(fontSize: 12, color: Color(0xFF999999)),
             ),
             const SizedBox(width: 8),
@@ -3135,8 +3118,6 @@ class _NotificationTypeSettingsScreenState
                     child: Row(
                       children: [
                         _buildChannelTab('manual', 'Ручная отправка', setModalState),
-                        const SizedBox(width: 4),
-                        _buildChannelTab('telegram', 'Telegram', setModalState),
                         const SizedBox(width: 4),
                         _buildChannelTab('internal', 'Внутренние', setModalState),
                       ],
@@ -3294,8 +3275,6 @@ class _NotificationTypeSettingsScreenState
                     child: Row(
                       children: [
                         _buildChannelTab('manual', 'Ручная отправка', setModalState),
-                        const SizedBox(width: 4),
-                        _buildChannelTab('telegram', 'Telegram', setModalState),
                         const SizedBox(width: 4),
                         _buildChannelTab('internal', 'Внутренние', setModalState),
                       ],

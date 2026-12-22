@@ -18,6 +18,7 @@ import 'widgets/app_toast.dart';
 import 'core/app_colors.dart';
 import 'core/app_typography.dart';
 import 'core/crashlytics_service.dart';
+import 'services/flutter_error_service.dart';
 import 'core/analytics_service.dart';
 import 'providers/user_provider.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +43,11 @@ void main() async {
         reason: 'FlutterError: ${details.context}',
         fatal: true,
       );
+      FlutterErrorService.report(
+        details.exception.toString(),
+        stack: details.stack?.toString(),
+        reason: 'FlutterError: ${details.context}',
+      );
     };
 
     // 2. Перехват асинхронных ошибок (вне Flutter zone)
@@ -51,6 +57,11 @@ void main() async {
         stack,
         reason: 'PlatformDispatcher.onError',
         fatal: true,
+      );
+      FlutterErrorService.report(
+        error.toString(),
+        stack: stack.toString(),
+        reason: 'PlatformDispatcher.onError',
       );
       return true;
     };

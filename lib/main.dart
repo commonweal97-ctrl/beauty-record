@@ -32,14 +32,14 @@ void main() async {
     await Firebase.initializeApp(
       name: 'BeautyRecordApp',
       options: const FirebaseOptions(
-        apiKey: "AIzaSyDH9r7X92mEIY5ZyUbYrTzemcL44q5Vaao",
-        authDomain: "beauty-rosha.firebaseapp.com",
-        databaseURL: "https://beauty-rosha-default-rtdb.firebaseio.com",
-        projectId: "beauty-rosha",
-        storageBucket: "beauty-rosha.firebasestorage.app",
-        messagingSenderId: "105056061241",
-        appId: "1:105056061241:ios:765803191900f34b790ae8",
-        measurementId: "G-Z2N51YVMLH",
+        apiKey: String.fromEnvironment('FIREBASE_API_KEY', defaultValue: 'AIzaSyDH9r7X92mEIY5ZyUbYrTzemcL44q5Vaao'),
+        authDomain: String.fromEnvironment('FIREBASE_AUTH_DOMAIN', defaultValue: 'beauty-rosha.firebaseapp.com'),
+        databaseURL: String.fromEnvironment('FIREBASE_DATABASE_URL', defaultValue: 'https://beauty-rosha-default-rtdb.firebaseio.com'),
+        projectId: String.fromEnvironment('FIREBASE_PROJECT_ID', defaultValue: 'beauty-rosha'),
+        storageBucket: String.fromEnvironment('FIREBASE_STORAGE_BUCKET', defaultValue: 'beauty-rosha.firebasestorage.app'),
+        messagingSenderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID', defaultValue: '105056061241'),
+        appId: String.fromEnvironment('FIREBASE_APP_ID', defaultValue: '1:105056061241:ios:765803191900f34b790ae8'),
+        measurementId: String.fromEnvironment('FIREBASE_MEASUREMENT_ID', defaultValue: 'G-Z2N51YVMLH'),
       ),
     );
 

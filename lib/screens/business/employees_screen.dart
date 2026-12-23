@@ -547,12 +547,13 @@ class _EmployeeFormSheetState extends State<_EmployeeFormSheet> {
   }
 
   Future<void> _loadEmployeeData() async {
-    setState(() => _loading = true);
+    _loading = true;
     try {
-      final result = await ApiService.get('/api/employee/get?id=${widget.employee!['id']}&project_id=${widget.projectId}');
+      final result = await ApiService.get('/api/employee/edit-data?id=${widget.employee!['id']}&project_id=${widget.projectId}');
       if (result['success'] == true && mounted) {
-        final d = result['data'];
-        
+        final data = Map<String, dynamic>.from(result['data'] as Map? ?? {});
+        final d = Map<String, dynamic>.from(data['employee'] as Map? ?? {});
+
         String phone = d['phone'] ?? '';
         String dial = '+7';
         String number = '';
@@ -566,36 +567,63 @@ class _EmployeeFormSheetState extends State<_EmployeeFormSheet> {
             number = '${number.substring(0,3)} ${number.substring(3,6)} ${number.substring(6,8)} ${number.substring(8,10)}';
           } else if ((dial == '+375' || dial == '+380') && number.length >= 2) number = '${number.substring(0,2)} ${number.substring(2)}';
         }
+
+        Map<String, bool> notifications = _notifications;
+        bool notifyNewBooking = _notifyNewBooking;
+        bool notifyBookingChange = _notifyBookingChange;
+        bool notifyBookingCancel = _notifyBookingCancel;
         if (d['notifications'] != null) {
-          _notifications = Map<String, bool>.from(d['notifications']);
-          _notifyNewBooking = _notifications['new_booking'] ?? true;
-          _notifyBookingChange = _notifications['booking_change'] ?? true;
-          _notifyBookingCancel = _notifications['booking_cancel'] ?? true;
+          notifications = Map<String, bool>.from(d['notifications']);
+          notifyNewBooking = notifications['new_booking'] ?? true;
+          notifyBookingChange = notifications['booking_change'] ?? true;
+          notifyBookingCancel = notifications['booking_cancel'] ?? true;
         }
-        
-        _employeeServiceIds = {};
-        if (d['service_ids'] != null && d['service_ids'] is List) {
-          for (var id in d['service_ids']) {
-            if (id is int) { 
-              _employeeServiceIds.add(id); 
-            } else if (id is String) { 
-              final parsed = int.tryParse(id); 
-              if (parsed != null && parsed > 0) _employeeServiceIds.add(parsed); 
+
+        final Set<int> employeeServiceIds = {};
+        final rawServiceIds = data['employee_service_ids'];
+        if (rawServiceIds != null && rawServiceIds is List) {
+          for (var id in rawServiceIds) {
+            if (id is int) {
+              employeeServiceIds.add(id);
+            } else if (id is String) {
+              final parsed = int.tryParse(id);
+              if (parsed != null && parsed > 0) employeeServiceIds.add(parsed);
             } else {
-              final parsed = int.tryParse(id.toString()); 
-              if (parsed != null && parsed > 0) _employeeServiceIds.add(parsed);
+              final parsed = int.tryParse(id.toString());
+              if (parsed != null && parsed > 0) employeeServiceIds.add(parsed);
             }
           }
         }
-        
-        // Загружаем персональные цены услуг для сотрудника
-        _employeeServicePrices = {};
+
+        // Персональные цены услуг для сотрудника
+        final Map<int, Map<String, dynamic>> employeeServicePrices = {};
         if (d['employee_service_prices'] != null && d['employee_service_prices'] is Map) {
           (d['employee_service_prices'] as Map).forEach((k, v) {
-            _employeeServicePrices[int.parse(k.toString())] = Map<String, dynamic>.from(v);
+            employeeServicePrices[int.parse(k.toString())] = Map<String, dynamic>.from(v);
           });
         }
-        
+
+        final allServices = List<Map<String, dynamic>>.from(data['services'] ?? []);
+        final photos = List<Map<String, dynamic>>.from(data['photos'] ?? []);
+        final fixedTime = data['fixed_time'] as Map? ?? {};
+        final fixedTimeEnabled = fixedTime['enabled'] == true;
+
+        final onlineSettings = data['online_settings'] as Map? ?? {};
+        final allMbt = onlineSettings['min_booking_time'] as Map? ?? {};
+        final mbtEntry = allMbt[widget.employee!['id'].toString()];
+        final minBookingTime = mbtEntry is Map ? Map<String, dynamic>.from(mbtEntry) : null;
+
+        final schedule = data['schedule'] as Map? ?? {};
+        final scheduleLabel = schedule['label'] is String && (schedule['label'] as String).isNotEmpty
+            ? schedule['label'] as String
+            : 'Настроить';
+
+        String? accessStatus;
+        final accessRole = d['access_role'];
+        if (accessRole != null) {
+          accessStatus = _roleLabels[accessRole] ?? 'Настроен';
+        }
+
         setState(() {
           _firstNameCtrl.text = d['first_name'] ?? '';
           _lastNameCtrl.text = d['last_name'] ?? '';
@@ -607,121 +635,30 @@ class _EmployeeFormSheetState extends State<_EmployeeFormSheet> {
           _providesServices = d['provides_services'] != false;
           _bookingColor = d['booking_color'] ?? '#DD1847';
           _avatarUrl = d['avatar'] ?? '';
+          _notifications = notifications;
+          _notifyNewBooking = notifyNewBooking;
+          _notifyBookingChange = notifyBookingChange;
+          _notifyBookingCancel = notifyBookingCancel;
+          _employeeServiceIds = employeeServiceIds;
+          _employeeServicePrices = employeeServicePrices;
+          _allServices = allServices;
+          _filteredServices = List<Map<String, dynamic>>.from(allServices);
+          _photos = photos;
+          _onlineEnabled = d['is_active'] != false;
+          _optimalTimeEnabled = d['optimal_time_enabled'] != false;
+          _fixedTimeEnabled = fixedTimeEnabled;
+          if (minBookingTime != null) _minBookingTime = minBookingTime;
+          _scheduleStatus = scheduleLabel;
+          if (accessStatus != null) _accessStatus = accessStatus;
           _loading = false;
         });
-        _loadPhotos();
-        _loadOnlineSettings();
-        _loadAccessStatus();
-        _loadScheduleStatus();
-        _loadEmployeeServices();
+      } else if (mounted) {
+        setState(() => _loading = false);
       }
     } catch (e) {
       AppLogger.debug('❌ Load error: $e');
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  Future<void> _loadEmployeeServices() async {
-    try {
-      final r = await ApiService.get('/api/service/list?project_id=${widget.projectId}');
-      if (r['success'] == true && mounted) {
-        setState(() {
-          _allServices = List<Map<String, dynamic>>.from(r['data'] ?? []);
-          _filteredServices = List.from(_allServices);
-        });
-      }
-    } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
-  }
-
-  Future<void> _loadPhotos() async {
-    try {
-      final result = await ApiService.get('/api/employee-photo/list?employee_id=${widget.employee!['id']}&project_id=${widget.projectId}');
-      if (result['success'] == true && mounted) {
-        setState(() => _photos = List<Map<String, dynamic>>.from(result['data'] ?? []));
-      }
-    } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
-  }
-
-  Future<void> _loadOnlineSettings() async {
-    try {
-      final results = await Future.wait([
-        ApiService.get('/api/employee/get?id=${widget.employee!['id']}&project_id=${widget.projectId}'),
-        ApiService.get('/api/employee/get-fixed-time?employee_id=${widget.employee!['id']}&project_id=${widget.projectId}'),
-        ApiService.get('/api/project-profile/get-online-settings?project_id=${widget.projectId}'),
-      ]);
-      if (results[0]['success'] == true) {
-        final emp = results[0]['data'];
-        setState(() {
-          _onlineEnabled = emp['is_active'] != false;
-          _optimalTimeEnabled = emp['optimal_time_enabled'] != false;
-        });
-      }
-      if (results[1]['success'] == true) {
-        setState(() => _fixedTimeEnabled = results[1]['data']['enabled'] == true);
-      }
-      if (results[2]['success'] == true) {
-        final settings = results[2]['data'];
-        final allMbt = settings['min_booking_time'] as Map<String, dynamic>? ?? {};
-        if (allMbt.containsKey(widget.employee!['id'].toString())) {
-          setState(() => _minBookingTime = Map<String, dynamic>.from(allMbt[widget.employee!['id'].toString()]));
-        }
-      }
-      if (_optimalTimeEnabled) _loadOptimalIntervals();
-    } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
-  }
-
-  Future<void> _loadAccessStatus() async {
-    try {
-      final result = await ApiService.get('/api/access/list?project_id=${widget.projectId}');
-      if (result['success'] == true && mounted) {
-        final list = List<Map<String, dynamic>>.from(result['data'] ?? []);
-        final userId = widget.employee!['id'];
-        final access = list.firstWhere(
-          (a) => a['user_id'] == userId,
-          orElse: () => {},
-        );
-        if (access.isNotEmpty) {
-          setState(() {
-            _accessStatus = _roleLabels[access['access_role']] ?? 'Настроен';
-          });
-        }
-      }
-    } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
-  }
-
-  Future<void> _loadScheduleStatus() async {
-    try {
-      final result = await ApiService.get('/api/employee/schedule/get?employee_id=${widget.employee!['id']}&project_id=${widget.projectId}&year=${DateTime.now().year}&month=${DateTime.now().month}');
-      if (result['success'] == true && mounted) {
-        final data = result['data'] as Map? ?? {};
-        if (data.isNotEmpty) {
-          String? lastDate;
-          for (final key in data.keys) {
-            lastDate = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${key.toString().padLeft(2, '0')}';
-          }
-          if (lastDate != null) {
-            final d = DateTime.tryParse(lastDate);
-            if (d != null) {
-              final months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-              setState(() {
-                _scheduleStatus = 'заполнен до ${d.day} ${months[d.month - 1]} ${d.year}';
-              });
-              return;
-            }
-          }
-        }
-      }
-    } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
-  }
-
-  Future<void> _loadOptimalIntervals() async {
-    try {
-      final result = await ApiService.get('/api/calculate-optimal-intervals?employee_id=${widget.employee!['id']}&project_id=${widget.projectId}');
-      if (result['success'] == true) {
-        setState(() {
-        });
-      }
-    } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
   }
 
   String _getFullPhone() => _phoneKey.currentState?.fullPhone ?? '';
@@ -973,7 +910,7 @@ class _EmployeeFormSheetState extends State<_EmployeeFormSheet> {
               const SizedBox(height: 8), _buildMbtPreview(),
             ],
             const SizedBox(height: 24),
-            _buildOnlineToggle('Оптимальное время', 'Автоматически формирует интервалы времени для онлайн-записи на основе средней продолжительности популярных услуг', _optimalTimeEnabled, (v) { setModalState(() => _optimalTimeEnabled = v); if (v) _loadOptimalIntervals(); }),
+            _buildOnlineToggle('Оптимальное время', 'Автоматически формирует интервалы времени для онлайн-записи на основе средней продолжительности популярных услуг', _optimalTimeEnabled, (v) => setModalState(() => _optimalTimeEnabled = v)),
             const SizedBox(height: 24),
             _buildOnlineToggle('Фиксированное время', _fixedTimeEnabled ? 'Включено' : 'Не настроено', _fixedTimeEnabled, (v) async {
               setModalState(() => _fixedTimeEnabled = v);
@@ -1053,8 +990,18 @@ class _EmployeeFormSheetState extends State<_EmployeeFormSheet> {
           'phone': _getFullPhone(),
           'email': _emailCtrl.text,
         },
-        onSaved: () {
-          _loadAccessStatus();
+        onSaved: () async {
+          try {
+            final r = await ApiService.get('/api/employee/edit-data?id=${widget.employee!['id']}&project_id=${widget.projectId}');
+            if (r['success'] == true && mounted) {
+              final data = Map<String, dynamic>.from(r['data'] as Map? ?? {});
+              final emp = Map<String, dynamic>.from(data['employee'] as Map? ?? {});
+              final role = emp['access_role'];
+              if (role != null) {
+                setState(() => _accessStatus = _roleLabels[role] ?? 'Настроен');
+              }
+            }
+          } on ApiException catch (e) { if (mounted) showToast(context, e.message, isError: true); }
         },
       ),
     );

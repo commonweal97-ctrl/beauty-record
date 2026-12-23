@@ -44,6 +44,9 @@ class _CreateBookingSheetState extends State<CreateBookingSheet> {
   
   List<Map<String, dynamic>> _timeSlots = [];
   bool _loadingTimeSlots = false;
+  int _timeSlotsRequestId = 0;
+  String? _serverScheduleStart;
+  String? _serverScheduleEnd;
   String? _expandedHour;
 
   @override
@@ -56,22 +59,25 @@ class _CreateBookingSheetState extends State<CreateBookingSheet> {
   }
 
   Future<void> _loadTimeSlots() async {
+    final requestId = ++_timeSlotsRequestId;
     setState(() => _loadingTimeSlots = true);
     try {
       final serviceIds = _selectedServices.isEmpty ? '' : _selectedServices.join(',');
       final url = '/api/booking/time-slots-data?project_id=${widget.projectId}&date=${widget.date}&employee_ids=${widget.employeeId}&include_blocked=1${serviceIds.isNotEmpty ? '&service_ids=$serviceIds' : ''}';
       final res = await ApiService.get(url);
+      if (!mounted || requestId != _timeSlotsRequestId) return;
       if (res['success'] == true) {
         final raw = res['data'];
-        List<Map<String, dynamic>> slots = [];
+        final slots = <Map<String, dynamic>>[];
+        String? serverStart;
+        String? serverEnd;
         if (raw is Map) {
+          // Контракт: time_slots = { "<YYYY-MM-DD>": { "<empId>": [ "HH:MM", ... ] } } — только свободные слоты
           final ts = raw['time_slots'];
           if (ts is Map) {
-            // ts = {date: {empId: [slots]}}
             final forDate = ts[widget.date];
             if (forDate is Map) {
-              final empIdKey = widget.employeeId.toString();
-              final empList = forDate[empIdKey] ?? forDate[widget.employeeId];
+              final empList = forDate[widget.employeeId.toString()] ?? forDate[widget.employeeId];
               if (empList is List) {
                 for (final s in empList) {
                   if (s is String) {
@@ -82,30 +88,46 @@ class _CreateBookingSheetState extends State<CreateBookingSheet> {
                 }
               }
             }
-          } else if (ts is List) {
-            for (final s in ts) {
-              if (s is String) {
-                slots.add({'time': s, 'available': true});
-              } else if (s is Map) {
-                slots.add(Map<String, dynamic>.from(s));
+          }
+          // Контракт: schedules = { "<YYYY-MM-DD>": { "<empId>": {is_working, start_time, end_time, ...} } }
+          final schedules = raw['schedules'];
+          if (schedules is Map) {
+            final daySchedules = schedules[widget.date];
+            if (daySchedules is Map) {
+              final empSchedule = daySchedules[widget.employeeId.toString()] ?? daySchedules[widget.employeeId];
+              if (empSchedule is Map && empSchedule['is_working'] != false) {
+                final st = empSchedule['start_time']?.toString();
+                final en = empSchedule['end_time']?.toString();
+                if (st != null && st.length >= 5) serverStart = st.substring(0, 5);
+                if (en != null && en.length >= 5) serverEnd = en.substring(0, 5);
               }
             }
           }
-        } else if (raw is List) {
-          for (final s in raw) {
-            if (s is String) {
-              slots.add({'time': s, 'available': true});
-            } else if (s is Map) {
-              slots.add(Map<String, dynamic>.from(s));
-            }
-          }
         }
-        setState(() => _timeSlots = slots);
+        setState(() {
+          _timeSlots = slots;
+          _serverScheduleStart = serverStart;
+          _serverScheduleEnd = serverEnd;
+        });
+      } else {
+        setState(() {
+          _timeSlots = [];
+          _serverScheduleStart = null;
+          _serverScheduleEnd = null;
+        });
       }
     } catch (e) {
-      // ignore
+      if (mounted && requestId == _timeSlotsRequestId) {
+        setState(() {
+          _timeSlots = [];
+          _serverScheduleStart = null;
+          _serverScheduleEnd = null;
+        });
+      }
     } finally {
-      if (mounted) setState(() => _loadingTimeSlots = false);
+      if (mounted && requestId == _timeSlotsRequestId) {
+        setState(() => _loadingTimeSlots = false);
+      }
     }
   }
   int? _selectedClient;
@@ -556,8 +578,8 @@ Widget build(BuildContext context) {
       );
     }
 
-    final startParts = widget.scheduleStart.split(':');
-    final endParts = widget.scheduleEnd.split(':');
+    final startParts = (_serverScheduleStart ?? widget.scheduleStart).split(':');
+    final endParts = (_serverScheduleEnd ?? widget.scheduleEnd).split(':');
     final startH = int.tryParse(startParts[0]) ?? 9;
     final endH = int.tryParse(endParts[0]) ?? 18;
 
@@ -574,19 +596,11 @@ Widget build(BuildContext context) {
     final isExpanded = _expandedHour == hourStr;
     final isHourSelected = _selectedTime.startsWith('$hourStr:');
 
-    // Слоты этого часа
+    // Слоты этого часа — только с сервера (time-slots-data), без локальной генерации
     final hourSlots = _timeSlots.where((s) {
       final t = (s['time'] ?? s['start_time'] ?? '').toString();
       return t.startsWith('$hourStr:');
     }).toList();
-
-    // Если слотов нет (нет API) — генерируем дефолт 00, 15, 30, 45
-    final List<Map<String, dynamic>> displaySlots = hourSlots.isNotEmpty
-        ? hourSlots
-        : [0, 15, 30, 45].map((m) => {
-            'time': '$hourStr:${m.toString().padLeft(2, '0')}',
-            'available': true,
-          }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,43 +637,46 @@ Widget build(BuildContext context) {
         if (isExpanded)
           Padding(
             padding: const EdgeInsets.only(left: 8, right: 8, bottom: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: displaySlots.map((slot) {
-                final time = (slot['time'] ?? slot['start_time'] ?? '').toString().substring(0, 5);
-                final available = slot['available'] == true || slot['is_available'] == true || !slot.containsKey('available');
-                final selected = time == _selectedTime;
+            child: hourSlots.isEmpty
+                ? const Text('Нет свободного времени', style: TextStyle(fontSize: 13, color: Color(0xFF999999)))
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: hourSlots.map((slot) {
+                      final rawTime = (slot['time'] ?? slot['start_time'] ?? '').toString();
+                      final time = rawTime.length >= 5 ? rawTime.substring(0, 5) : rawTime;
+                      final available = slot['available'] == true || slot['is_available'] == true || !slot.containsKey('available');
+                      final selected = time == _selectedTime;
 
-                return GestureDetector(
-                  onTap: available ? () {
-                    setState(() {
-                      _selectedTime = time;
-                      _expandedHour = null;
-                    });
-                  } : null,
-                  child: Container(
-                    width: 68,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: selected ? const Color(0xFFDD1847) : (available ? Colors.white : const Color(0xFFF5F5F5)),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: selected ? const Color(0xFFDD1847) : const Color(0xFFE5E5EA)),
-                    ),
-                    child: Text(
-                      time,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: selected ? Colors.white : (available ? const Color(0xFF1A1A1A) : const Color(0xFFC7C7CC)),
-                        decoration: !available ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
+                      return GestureDetector(
+                        onTap: available ? () {
+                          setState(() {
+                            _selectedTime = time;
+                            _expandedHour = null;
+                          });
+                        } : null,
+                        child: Container(
+                          width: 68,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected ? const Color(0xFFDD1847) : (available ? Colors.white : const Color(0xFFF5F5F5)),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: selected ? const Color(0xFFDD1847) : const Color(0xFFE5E5EA)),
+                          ),
+                          child: Text(
+                            time,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: selected ? Colors.white : (available ? const Color(0xFF1A1A1A) : const Color(0xFFC7C7CC)),
+                              decoration: !available ? TextDecoration.lineThrough : null,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
-                );
-              }).toList(),
-            ),
           ),
       ],
     );
@@ -857,6 +874,8 @@ Widget build(BuildContext context) {
             _selectedServices.add(s['id']);
           }
         });
+        // Смена набора услуг меняет длительность → пересчитываем слоты с сервера
+        _loadTimeSlots();
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
